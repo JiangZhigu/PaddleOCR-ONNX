@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>PP-OCR — ONNX Runtime Web Demo</title>
+<link rel="stylesheet" href="/static/style.css?v=20260729">
+</head>
+<body>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Header -->
+<div class="header">
+  <h1>文档解析的事，交给 PaddleOCR</h1>
+  <p>基于 ONNX Runtime 重构的 PaddleOCR，支持多语言识别，精准解析文档内容</p>
+  <div class="badges">
+    <a class="badge" href="/manage">⚙ 模型管理</a>
+    <a class="badge" href="#" onclick="return false">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path d="M10 0C4.475 0 0 4.542 0 10.15a10.248 10.248 0 001.886 5.937 10.005 10.005 0 004.952 3.695c.5.088.687-.217.687-.484 0-.24-.013-1.039-.013-1.89-2.512.47-3.162-.62-3.362-1.192-.113-.293-.6-1.193-1.025-1.435-.35-.19-.85-.66-.013-.672.788-.013 1.35.736 1.538 1.04.9 1.536 2.338 1.104 2.912.838.088-.66.35-1.103.638-1.357-2.225-.254-4.55-1.13-4.55-5.012 0-1.105.387-2.017 1.025-2.729-.1-.254-.45-1.294.1-2.69 0 0 .837-.266 2.75 1.042a9.151 9.151 0 012.5-.343c.85 0 1.7.113 2.5.342 1.912-1.32 2.75-1.04 2.75-1.04.55 1.396.2 2.436.1 2.69.637.71 1.025 1.611 1.025 2.728 0 3.896-2.337 4.758-4.562 5.012.362.317.675.926.675 1.878 0 1.357-.013 2.448-.013 2.791 0 .266.188.583.688.482a10.029 10.029 0 004.932-3.703A10.272 10.272 0 0020 10.15C20 4.542 15.525 0 10 0z"/></svg>
+      GitHub
+    </a>
+  </div>
+</div>
+
+<!-- Tab Navigation -->
+<div class="tab-nav">
+  <button class="tab-btn active" data-tab="ocr">📄 OCR 识别</button>
+  <button class="tab-btn" data-tab="layout">🔍 版面解析</button>
+</div>
+
+<!-- Main -->
+<div class="container">
+
+<!-- ══════════════════════════════════════════ -->
+<!--  Tab 1: OCR 识别                         -->
+<!-- ══════════════════════════════════════════ -->
+<div class="tab-panel active" id="tab-ocr">
+
+  <div class="upload-card" id="uploadCard">
+    <div class="upload-zone" id="dropZoneOcr">
+      <input type="file" id="fileInputOcr" accept="image/*,.pdf">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+      </svg>
+      <div class="upload-title">点击上传或拖入文件开始识别</div>
+      <div class="upload-hint">支持 JPG、PNG、PDF 格式，最大 20MB</div>
+      <div class="pdf-info" id="pdfInfo" style="display:none"></div>
+      <img id="previewImgOcr" style="display:none">
+    </div>
+
+    <div class="controls">
+      <select id="modelSelect" title="OCR 识别模型">
+        <option value="auto">自动选择模型</option>
+      </select>
+      <label class="checkbox-label" title="没有方向改变不要勾选">
+        <input type="checkbox" id="optOrient">
+        <span>方向矫正</span>
+      </label>
+      <label class="checkbox-label" title="没有几何变形不要勾选">
+        <input type="checkbox" id="optUnwarp">
+        <span>几何矫正</span>
+      </label>
+      <label class="checkbox-label gpu-label" id="gpuLabel" title="使用 GPU 加速推理" style="display:none">
+        <input type="checkbox" id="optGpu" checked>
+        <span>GPU 加速</span>
+      </label>
+      <button class="btn btn-ghost" id="clearBtnOcr" style="display:none">清除</button>
+      <button class="btn btn-primary" id="ocrBtn" disabled>
+        <span id="btnTextOcr">开始识别</span>
+        <span class="spinner" id="btnSpinnerOcr" style="display:none"></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="result-card" id="resultCard">
+    <h2>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+        <polyline points="14,2 14,8 20,8"/>
+        <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+      </svg>
+      识别结果
+    </h2>
+    <div class="result-meta" id="resultMeta"></div>
+    <div class="page-navigator" id="pageNavTop" style="display:none">
+      <button class="page-btn" id="prevPageTop" title="上一页">◂ 上一页</button>
+      <span class="page-indicator" id="pageIndicatorTop">1 / 1</span>
+      <button class="page-btn" id="nextPageTop" title="下一页">下一页 ▸</button>
+    </div>
+    <div class="result-image" id="resultImage"></div>
+    <h3 style="font-size:14px;margin:20px 0 10px;color:var(--text-secondary)">版面结构</h3>
+    <div class="result-image" id="structureImage"></div>
+    <h3 style="font-size:14px;margin:20px 0 10px;color:var(--text-secondary)">文本列表</h3>
+    <div class="result-list" id="resultList">
+      <div class="empty-state">暂无识别结果</div>
+    </div>
+    <div class="page-navigator" id="pageNavBottom" style="display:none;margin-top:16px">
+      <button class="page-btn" id="prevPageBottom" title="上一页">◂ 上一页</button>
+      <span class="page-indicator" id="pageIndicatorBottom">1 / 1</span>
+      <button class="page-btn" id="nextPageBottom" title="下一页">下一页 ▸</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!--  Tab 2: 版面解析                         -->
+<!-- ══════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-layout">
+
+  <!-- 图片上传卡 -->
+  <div class="upload-card" id="layoutUploadCard">
+    <div class="upload-zone" id="dropZoneLayout">
+      <input type="file" id="fileInputLayout" accept="image/*,.pdf">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+      </svg>
+      <div class="upload-title">上传文档图片或 PDF</div>
+      <div class="upload-hint">支持 JPG、PNG、PDF 格式，自动检测版面区域（文字/标题/表格/印章）</div>
+      <div class="pdf-info" id="layoutPdfInfo" style="display:none"></div>
+      <img id="previewImgLayout" style="display:none">
+    </div>
+
+    <div class="controls">
+      <select id="layoutModelSelect" title="版面检测模型">
+        <option value="">自动选择模型</option>
+      </select>
+      <label class="checkbox-label layout-label" title="启用表格结构识别 (SLANet_plus)">
+        <input type="checkbox" id="optLayoutTable" checked>
+        <span>表格识别</span>
+      </label>
+      <label class="checkbox-label layout-label" title="启用印章文字识别">
+        <input type="checkbox" id="optLayoutSeal">
+        <span>印章识别</span>
+      </label>
+      <label class="checkbox-label gpu-label" id="layoutGpuLabel" title="使用 GPU 加速推理" style="display:none">
+        <input type="checkbox" id="optLayoutGpu" checked>
+        <span>GPU 加速</span>
+      </label>
+      <button class="btn btn-ghost" id="clearBtnLayout" style="display:none">清除</button>
+      <button class="btn btn-primary" id="layoutBtn" disabled>
+        <span id="btnTextLayout">开始解析</span>
+        <span class="spinner" id="btnSpinnerLayout" style="display:none"></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="result-card" id="layoutResultCard">
+    <h2>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+        <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+      </svg>
+      版面解析结果
+    </h2>
+    <div class="result-meta" id="layoutResultMeta"></div>
+    <div class="export-actions" id="layoutExportActions" style="display:none">
+      <span class="export-label">浏览器下载</span>
+      <button class="btn btn-primary btn-sm" id="exportWordBtn" type="button">下载 Word</button>
+      <button class="btn btn-ghost btn-sm" id="exportMarkdownBtn" type="button">下载 Markdown 包</button>
+      <button class="btn btn-all btn-sm" id="exportAllBtn" type="button">下载全部 ZIP</button>
+    </div>
+    <!-- 版面检测图 -->
+    <div class="result-image" id="layoutImage"></div>
+    <!-- 文本区 -->
+    <h3 style="font-size:14px;margin:20px 0 10px;color:var(--text-secondary)">📝 文本区域</h3>
+    <div class="result-list" id="layoutTextList">
+      <div class="empty-state">暂无文本</div>
+    </div>
+    <!-- 表格区 -->
+    <h3 style="font-size:14px;margin:20px 0 10px;color:var(--text-secondary)">📊 表格结构</h3>
+    <div class="result-list" id="layoutTableList">
+      <div class="empty-state">暂无表格</div>
+    </div>
+    <!-- 印章区 -->
+    <h3 style="font-size:14px;margin:20px 0 10px;color:var(--text-secondary)">🔴 印章区域</h3>
+    <div class="result-list" id="layoutSealList">
+      <div class="empty-state">暂无印章</div>
+    </div>
+  </div>
+
+</div>
+
+</div>
+<script src="/static/app.js?v=20260729-2"></script>
+</body>
+</html>
