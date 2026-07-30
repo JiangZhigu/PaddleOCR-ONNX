@@ -2,7 +2,11 @@
 #     --paddle2onnx \  # 使用paddle2onnx功能
 #     --paddle_model_dir /your/paddle_model/dir \  # 指定 Paddle 模型所在的目录
 #     --onnx_model_dir /your/onnx_model/output/dir \  # 指定转换后 ONNX 模型的输出目录
-#     --opset_version 11  # 指定要使用的 ONNX opset 版本
+#     --opset_version 15  # 指定要使用的 ONNX opset 版本
 
+# paddlex --paddle2onnx --paddle_model_dir /your/paddle_model/dir --onnx_model_dir /your/onnx_model/output/dir --opset_version 15
+# 转换之前需要先下载paddlepaddle框架，并且必须使用以下链接指定的版本，新的版本会报错，老的不支持pp-ocrv6
 pip install --pre paddlepaddle==3.0.0.dev20250426 -i https://www.paddlepaddle.org.cn/packages/nightly/cpu/
 
+# 可以直接用paddle2onnx_converter.py转换
+python paddle2onnx_converter.py --paddle_model_dir /your/paddle_model/dir --onnx_model_dir /your/onnx_model/output/dir --opset_version 15

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模型与流水线管理 — PaddleOCR-ONNX</title>
+<style>
+:root {
+  --primary: #2563eb; --accent: #06b6d4;
+  --bg: #f0f5ff; --card: #fff; --text: #1e293b;
+  --text2: #64748b; --border: #e2e8f0;
+  --radius: 14px; --shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.header{text-align:center;padding:32px 20px 24px}
+.header h1{font-size:26px;font-weight:800;background:linear-gradient(135deg,var(--primary),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+.header a{color:var(--primary);text-decoration:none;font-size:13px}
+.container{max-width:960px;margin:0 auto;padding:0 20px 60px}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;margin-bottom:20px}
+.card h2{font-size:17px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.card .subtitle{font-size:12px;color:var(--text2);margin-bottom:16px}
+.tab-nav{display:flex;gap:4px;margin-bottom:16px}
+.tab-btn{padding:8px 20px;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;background:#e2e8f0;color:var(--text2);transition:.2s}
+.tab-btn.active{background:var(--primary);color:#fff}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:8px 12px;color:var(--text2);font-weight:600;border-bottom:2px solid var(--border);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--border)}
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700}
+.tag-ocr{background:#dbeafe;color:#1d4ed8}
+.tag-classifier{background:#fce4ec;color:#c62828}
+.tag-unwarp{background:#ede7f6;color:#4527a0}
+.tag-layout{background:#e8f5e9;color:#2e7d32}
+.tag-table{background:#fff3e0;color:#e65100}
+.tag-seal{background:#fce4ec;color:#ad1457}
+.tag-other{background:#f5f5f5;color:#616161}
+.tag-formula{background:#e0f7fa;color:#00695c}
+.status{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px}
+.status-ok{background:#dcfce7;color:#166534}
+.status-miss{background:#fee2e2;color:#991b1b}
+.btn{padding:8px 16px;border:none;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+.btn-primary{background:linear-gradient(135deg,var(--primary),#3b82f6);color:#fff}
+.btn-primary:hover{opacity:.9}
+.btn-sm{padding:4px 10px;font-size:11px}
+select{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;background:var(--card);color:var(--text)}
+select:focus{outline:none;border-color:var(--primary)}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:12px;font-weight:700;color:var(--text2);margin-bottom:5px;text-transform:uppercase}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.checkbox-row{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0}
+.checkbox-row label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 24px;border-radius:8px;font-size:14px;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+.save-bar{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.back-link{display:block;text-align:center;margin-top:20px;color:var(--primary);font-size:13px}
+@media (max-width:640px){.form-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="header">
+  <h1>⚙ 模型与流水线管理</h1>
+  <a href="/">← 返回首页</a>
+</div>
+
+<div class="container">
+  <div class="tab-nav">
+    <button class="tab-btn active" data-tab="models">📦 模型管理</button>
+    <button class="tab-btn" data-tab="pipeline">🔧 流水线配置</button>
+  </div>
+
+  <!-- Tab 1: Model Management -->
+  <div class="tab-panel active" id="tab-models">
+    <div class="card">
+      <h2>📦 已注册模型 <span style="font-size:12px;color:var(--text2);font-weight:400" id="modelStats"></span></h2>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>模型名</th><th>类别</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="modelTable"><tr><td colspan="4" style="text-align:center;color:var(--text2)">加载中...</td></tr></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- Tab 2: Pipeline Config -->
+  <div class="tab-panel" id="tab-pipeline">
+
+    <!-- ── OCR 流水线 ── -->
+    <div class="card">
+      <h2>📄 OCR 识别流水线</h2>
+      <div class="subtitle">配置文本检测和识别所用的模型</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>文本检测模型</label>
+          <select id="cfgOcrDet"></select>
+        </div>
+        <div class="form-group">
+          <label>文本识别模型</label>
+          <select id="cfgOcrRec"></select>
+        </div>
+        <div class="form-group">
+          <label>文档方向分类 (PP-LCNet)</label>
+          <select id="cfgOcrCls"></select>
+        </div>
+        <div class="form-group">
+          <label>文档矫正 (UVDoc)</label>
+          <select id="cfgOcrUnwarp"></select>
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <label><input type="checkbox" id="cfgOcrOrient"> 方向矫正</label>
+        <label><input type="checkbox" id="cfgOcrUnwarpB"> 几何矫正</label>
+        <label><input type="checkbox" id="cfgOcrTextline"> 文本行方向</label>
+        <label><input type="checkbox" id="cfgOcrGpu" checked> GPU 加速</label>
+      </div>
+    </div>
+
+    <!-- ── 版面解析流水线 ── -->
+    <div class="card">
+      <h2>🔍 版面解析流水线 (PP-ChatOCRv4-doc)</h2>
+      <div class="subtitle">配置完整的文档版面解析模型链</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>版面检测模型</label>
+          <select id="cfgLayoutModel">
+            <option>PicoDet-L_layout_17cls</option><option>PicoDet-S_layout_17cls</option>
+            <option>RT-DETR-H_layout_17cls</option><option>PP-DocLayout-L</option>
+            <option>PP-DocLayout-M</option><option>PP-DocLayout-S</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>文本检测模型</label>
+          <select id="cfgLayoutDet"></select>
+        </div>
+        <div class="form-group">
+          <label>文本识别模型</label>
+          <select id="cfgLayoutRec"></select>
+        </div>
+        <div class="form-group">
+          <label>方向分类模型</label>
+          <select id="cfgLayoutCls"></select>
+        </div>
+        <div class="form-group">
+          <label>文档矫正模型</label>
+          <select id="cfgLayoutUnwarp"></select>
+        </div>
+        <div class="form-group">
+          <label>表格结构识别</label>
+          <select id="cfgLayoutTable">
+            <option>SLANet_plus</option><option>SLANet</option>
+            <option>SLANeXt_wired</option><option>SLANeXt_wireless</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>印章检测模型</label>
+          <select id="cfgLayoutSealDet">
+            <option>PP-OCRv4_server_seal_det</option>
+            <option>PP-OCRv4_mobile_seal_det</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>印章识别模型 <small>(复用rec)</small></label>
+          <select id="cfgLayoutSealRec"></select>
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <label><input type="checkbox" id="cfgLayoutOrient" checked> 方向矫正</label>
+        <label><input type="checkbox" id="cfgLayoutUnwarpB" checked> 几何矫正</label>
+        <label><input type="checkbox" id="cfgLayoutTableB" checked> 表格识别</label>
+        <label><input type="checkbox" id="cfgLayoutSealB"> 印章识别</label>
+        <label><input type="checkbox" id="cfgLayoutGpuB" checked> GPU 加速</label>
+      </div>
+    </div>
+
+    <div class="save-bar">
+      <button class="btn btn-primary" id="saveConfigBtn">💾 保存配置</button>
+    </div>
+  </div>
+</div>
+
+<div class="back-link"><a href="/">← 返回首页</a></div>
+
+<script>
+const $=s=>document.querySelector(s);
+let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),3000)}
+
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('.tab-btn');
+  if(!btn)return;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelector('#tab-'+btn.dataset.tab).classList.add('active');
+});
+
+// ── Model Table ──
+async function loadModels(){
+  const res=await fetch('/api/registry_models');
+  const d=await res.json();
+  let installed=0;
+  $('#modelTable').innerHTML=d.models.map(m=>{
+    if(m.installed)installed++;
+    return `<tr><td style="font-family:monospace;font-size:12px">${esc(m.name)}</td>
+      <td><span class="tag tag-${m.tag}">${m.tag.toUpperCase()}</span></td>
+      <td><span class="status ${m.installed?'status-ok':'status-miss'}">${m.installed?'✅':'⬇'}</span></td>
+      <td>${m.installed?'—':`<button class="btn btn-sm btn-primary" onclick="downloadModel('${esc(m.name)}')">⬇ 安装</button>`}</td></tr>`;
+  }).join('');
+  $('#modelStats').textContent=`${installed}/${d.total} 已安装`;
+}
+
+async function downloadModel(name){
+  const btn=event.target;btn.disabled=true;btn.innerHTML='⏳';
+  const res=await fetch('/api/download_model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:name})});
+  const d=await res.json();
+  toast(d.success?'✅ '+d.message:'❌ '+d.error);
+  loadModels();
+}
+
+// ── Load model lists into selects ──
+async function loadOcrModels(){
+  const res=await fetch('/api/models');
+  const data=await res.json();
+  const models=data.models||[];
+  function fill(sel,extra){ const e=$(sel);e.innerHTML='';models.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;e.appendChild(o)});(extra||[]).forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;e.appendChild(o)});return e }
+  fill('#cfgOcrDet');fill('#cfgOcrRec');
+  fill('#cfgOcrCls',['PP-LCNet_x1_0_doc_ori','PP-LCNet_x0_25_textline_ori','PP-LCNet_x1_0_textline_ori']);
+  fill('#cfgOcrUnwarp',['UVDoc']);
+  fill('#cfgLayoutDet');fill('#cfgLayoutRec');fill('#cfgLayoutSealRec');
+  fill('#cfgLayoutCls',['PP-LCNet_x1_0_doc_ori','PP-LCNet_x0_25_textline_ori','PP-LCNet_x1_0_textline_ori']);
+  fill('#cfgLayoutUnwarp',['UVDoc']);
+}
+
+// ── Load saved config ──
+async function loadConfig(){
+  const res=await fetch('/api/pipeline_config');
+  const c=await res.json();
+  const ocr=c.ocr||{}, lay=c.layout||{};
+  function set(sel,val,def){const e=$(sel);e.value=val||def||(e.options[0]?e.options[0].value:'')}
+  function chk(id,v){document.querySelector(id).checked=v!==false}
+  // OCR
+  set('#cfgOcrDet', ocr.det_model, 'PP-OCRv6_small');
+  set('#cfgOcrRec', ocr.rec_model, 'PP-OCRv6_small');
+  set('#cfgOcrCls', ocr.cls_model, 'PP-LCNet_x1_0_doc_ori');
+  set('#cfgOcrUnwarp', ocr.unwarp_model, 'UVDoc');
+  chk('#cfgOcrOrient', ocr.use_orient);
+  chk('#cfgOcrUnwarpB', ocr.use_unwarp);
+  chk('#cfgOcrTextline', ocr.use_textline_orient);
+  chk('#cfgOcrGpu', ocr.use_gpu);
+  // Layout
+  set('#cfgLayoutModel', lay.layout_model, 'PicoDet-L_layout_17cls');
+  set('#cfgLayoutDet', lay.det_model, 'PP-OCRv6_small');
+  set('#cfgLayoutRec', lay.rec_model, 'PP-OCRv6_small');
+  set('#cfgLayoutCls', lay.cls_model, 'PP-LCNet_x1_0_doc_ori');
+  set('#cfgLayoutUnwarp', lay.unwarp_model, 'UVDoc');
+  set('#cfgLayoutTable', lay.table_model, 'SLANet_plus');
+  set('#cfgLayoutSealDet', lay.seal_det_model, 'PP-OCRv4_server_seal_det');
+  set('#cfgLayoutSealRec', lay.seal_det_model, 'PP-OCRv6_small');
+  chk('#cfgLayoutOrient', lay.use_orient);
+  chk('#cfgLayoutUnwarpB', lay.use_unwarp);
+  chk('#cfgLayoutTableB', lay.use_table);
+  chk('#cfgLayoutSealB', lay.use_seal);
+  chk('#cfgLayoutGpuB', lay.use_gpu);
+}
+
+// ── Save config ──
+async function saveConfig(){
+  const cfg={
+    ocr:{
+      det_model:$('#cfgOcrDet').value, rec_model:$('#cfgOcrRec').value,
+      cls_model:$('#cfgOcrCls').value, unwarp_model:$('#cfgOcrUnwarp').value,
+      use_orient:$('#cfgOcrOrient').checked, use_unwarp:$('#cfgOcrUnwarpB').checked,
+      use_textline_orient:$('#cfgOcrTextline').checked, use_gpu:$('#cfgOcrGpu').checked,
+    },
+    layout:{
+      layout_model:$('#cfgLayoutModel').value,
+      det_model:$('#cfgLayoutDet').value, rec_model:$('#cfgLayoutRec').value,
+      cls_model:$('#cfgLayoutCls').value, unwarp_model:$('#cfgLayoutUnwarp').value,
+      table_model:$('#cfgLayoutTable').value, seal_det_model:$('#cfgLayoutSealDet').value,
+      use_orient:$('#cfgLayoutOrient').checked, use_unwarp:$('#cfgLayoutUnwarpB').checked,
+      use_table:$('#cfgLayoutTableB').checked, use_seal:$('#cfgLayoutSealB').checked,
+      use_gpu:$('#cfgLayoutGpuB').checked,
+    }
+  };
+  const btn=$('#saveConfigBtn');btn.disabled=true;btn.textContent='保存中...';
+  const res=await fetch('/api/pipeline_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});
+  toast((await res.json()).success?'✅ 配置已保存':'❌ 保存失败');
+  btn.disabled=false;btn.textContent='💾 保存配置';
+}
+$('#saveConfigBtn').addEventListener('click',saveConfig);
+
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+loadModels();loadOcrModels().then(loadConfig);
+</script>
+</body>
+</html>

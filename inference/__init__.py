@@ -63,11 +63,13 @@ inference - PP-OCR ONNX Runtime 推理包
         load_character_dict,    # 字符字典加载
         get_available_providers,# Provider 检测
         get_cpu_providers,      # 强制 CPU
+        resolve_providers,      # device 字符串解析（cpu/gpu/gpu:N）
         draw_results,           # 绘制 OCR 结果
         draw_boxes,             # 绘制检测框
         draw_orientation,       # 绘制方向标注
         draw_compare,           # 并排对比图
         draw_structure,         # 版面结构重建
+        save_result,            # 读取图片+绘制+保存（draw_results 封装）
     )
 """
 
@@ -139,7 +141,7 @@ from .pp_structurev3 import (
 )
 
 # ── 工具 ──
-from .providers import get_available_providers, get_cpu_providers
+from .providers import get_available_providers, get_cpu_providers, resolve_providers
 from .paths import get_model_paths, load_character_dict
 from .visualization import (
     draw_results,
@@ -147,6 +149,7 @@ from .visualization import (
     draw_orientation,
     draw_compare,
     draw_structure,
+    save_result,
 )
 
 __all__ = [
@@ -191,9 +194,11 @@ __all__ = [
     "load_character_dict",
     "get_available_providers",
     "get_cpu_providers",
+    "resolve_providers",
     "draw_results",
     "draw_boxes",
     "draw_orientation",
     "draw_compare",
     "draw_structure",
+    "save_result",
 ]

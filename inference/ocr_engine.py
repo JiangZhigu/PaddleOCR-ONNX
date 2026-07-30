@@ -21,7 +21,7 @@ from ._inputs import InputItem, iter_input_items
 from .classifier import TextLineClassifier
 from .geometry import crop_by_polygon, points_to_box, sort_quad_boxes
 from .model_auto_download import auto_download_model
-from .providers import get_available_providers, get_cpu_providers
+from .providers import resolve_providers
 from .results import DocPreprocessorResult, OCRResult
 from .text_detector import TextDetector
 from .text_recognizer import TextRecognizer
@@ -194,14 +194,10 @@ class PaddleOCR:
         verbose = bool(kwargs.pop("verbose", True))
         use_gpu = bool(kwargs.pop("use_gpu", True))
         device = kwargs.pop("device", None)
-        if isinstance(device, str) and device.lower().startswith("cpu"):
-            use_gpu = False
         # PaddleOCR base options such as enable_hpi are accepted for API
         # compatibility; ONNX Runtime provider selection is controlled above.
         self._extra_options = dict(kwargs)
-        self._providers = (
-            get_available_providers() if use_gpu else get_cpu_providers()
-        )
+        self._providers = resolve_providers(device, use_gpu)
 
         default_family = {
             "PP-OCRv4": "PP-OCRv4_mobile",
@@ -655,6 +651,7 @@ class PaddleOCR_ONNX(PaddleOCR):
         auto_unwarp: bool = False,
         use_gpu: bool = True,
         verbose: bool = True,
+        device: str = None,
     ):
         if model_dir:
             det_dir = os.path.join(model_dir, "det")
@@ -677,6 +674,7 @@ class PaddleOCR_ONNX(PaddleOCR):
             text_recognition_batch_size=8,
             use_gpu=use_gpu,
             verbose=verbose,
+            device=device,
         )
 
     @staticmethod
